@@ -15,7 +15,6 @@ import type {
   PumpLaunchOptions,
   CreateOffchainTokenOptions,
   CreateOffchainTokenResult,
-  PumpCharityConfig,
   PumpCreateSettings,
   CreateTokenResult,
   CreateTokenAccountResult,
@@ -60,10 +59,6 @@ export interface SolanaApi {
       contextSlot: number;
       settings: PumpCreateSettings;
     }>;
-    getCharityConfig: (options: {
-      configId: string;
-      network?: string;
-    }) => Promise<PumpCharityConfig>;
     createOffchainToken: (
       options: CreateOffchainTokenOptions,
     ) => Promise<CreateOffchainTokenResult>;
@@ -181,14 +176,6 @@ export function createSolanaApi({
       }): Promise<{ contextSlot: number; settings: PumpCreateSettings }> =>
         request({
           method: 'solana.pump.getTokenSettings',
-          params: { ...options },
-        }),
-      getCharityConfig: (options: {
-        configId: string;
-        network?: string;
-      }): Promise<PumpCharityConfig> =>
-        request({
-          method: 'solana.pump.getCharityConfig',
           params: { ...options },
         }),
       createOffchainToken: (

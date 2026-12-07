@@ -37,8 +37,7 @@ export type EngineQueryMethod =
   | 'engine.ping'
   | 'solana.meteora.dbc.getConfig'
   | 'solana.pump.getLaunchOptions'
-  | 'solana.pump.getTokenSettings'
-  | 'solana.pump.getCharityConfig';
+  | 'solana.pump.getTokenSettings';
 
 export interface EngineQueryRequest extends EngineRequest {
   method: EngineQueryMethod;

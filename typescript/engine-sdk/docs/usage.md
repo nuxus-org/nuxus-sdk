@@ -100,8 +100,7 @@ No `getTicket`, `apiKey` or authentication callback is accepted. The SDK sends
 only the `nuxus.v2` WebSocket subprotocol and waits for `engine.connected`.
 
 `createHttpClient` opens no WebSocket. It supports `request` and `batch` for
-`engine.ping`, `solana.pump.getLaunchOptions`, `solana.pump.getTokenSettings`,
-and `solana.pump.getCharityConfig`. HTTP batch results
+`engine.ping`, `solana.pump.getLaunchOptions`, and `solana.pump.getTokenSettings`. HTTP batch results
 preserve input order and individual RPC failures. Pass a signal as the second
 argument to request/batch for cancellation. Timeout and cancellation bound both fetch and response parsing, including injected transports.
 Default timeout is 15s;
@@ -207,7 +206,7 @@ signature confirmation/recovery.
 
 `client.engine.ping()` calls `engine.ping`. Transaction builders/broadcasts are
 WebSocket-only; HTTP request/batch accepts `engine.ping` and the read-only Pump
-`getLaunchOptions`, `getTokenSettings` and `getCharityConfig` methods.
+`getLaunchOptions` and `getTokenSettings` methods.
 
 ```ts
 const result = await client.request<{ serverTimeMs: number }>({
@@ -270,7 +269,7 @@ plus optional creator buy, accepts inline `metadata: { name, symbol, image, webs
 (`image_url` can replace `image`), or published `metadata: { name, symbol, uri }`,
 and returns unsigned bytes with a detached mint signature. Use
 `client.solana.pump.createToken(options)` without `platform` to call Pump directly.
-Use `platform: 'raydium'` for a standard SOL-paired Raydium LaunchLab token.
+Use `platform: 'bonk'` for Bonk Classic or `platform: 'stonk'` for Stonk Standard. Both use SOL-paired LaunchLab creation.
 The mainnet `otc` and `paid` selectors use SOL-paired Pump creation with fixed
 creator-fee recipients. Supply `otc: { rewardMint, rewardSymbol }` for OTC or
 `paid: { recipient: 'x_handle' }` with inline metadata for UsePaid. OTC clients
@@ -287,9 +286,7 @@ prepared result does not guarantee that the URI is already readable.
 and wallet/GitHub/X/charity `feeRecipients`; shares total 10,000 basis points.
 `slippageBps` defaults to 100 for non-SOL quote bridges. Read live capabilities
 with `client.solana.pump.getLaunchOptions({ network })`, copy source settings
-with `getTokenSettings({ network, mint })`, and inspect selected charity configs
-with `getCharityConfig({ configId, network })`. Charity search belongs to the
-Search Worker, not the Engine SDK. Instant migration/bundles are deferred.
+with `getTokenSettings({ network, mint })`. Charity recipients use resolved configuration addresses. Instant migration/bundles are deferred.
 
 `client.solana.pump.createOffchainToken({ network, creator, metadata, auth })`
 registers a standard SOL Pump.fun page without building or broadcasting a

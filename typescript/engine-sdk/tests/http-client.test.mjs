@@ -113,7 +113,6 @@ test('HTTP explicitly permits Pump settings and charity reads', async () => {
   for (const method of [
     'solana.pump.getLaunchOptions',
     'solana.pump.getTokenSettings',
-    'solana.pump.getCharityConfig',
   ]) {
     const params = { network: 'solana:mainnet-beta' };
     assert.deepEqual(await client.request({ method, params }), { ok: true });

@@ -54,12 +54,6 @@ export interface CreateOffchainTokenResult {
   url: string;
 }
 
-export interface PumpCharityConfig {
-  configId: string;
-  feeBps: number;
-  charities: { id: string; name: string; weight: string }[];
-}
-
 export type CreateTokenMetadata = {
   name: string;
   symbol: string;
@@ -116,7 +110,8 @@ export type MeteoraDbcCreateOptions = Omit<
   expectedConfigHash?: string;
 };
 export type CreateTokenOptions =
-  | (CommonCreateOptions & { platform: 'pump' | 'bonk' | 'stonk' | 'raydium' })
+  | (CommonCreateOptions & { platform: 'pump' })
+  | LaunchlabCreateTokenOptions
   | (MeteoraDbcCreateOptions & { platform: 'meteora' })
   | (Omit<CommonCreateOptions, 'pump' | 'quoteMint'> & {
       platform: 'otc';
@@ -130,7 +125,7 @@ export type CreateTokenOptions =
 
 export type PumpCreateTokenOptions = Omit<CommonCreateOptions, 'quoteMint'>;
 export type LaunchlabCreateTokenOptions = Omit<CommonCreateOptions, 'pump'> & {
-  platform: 'bonk' | 'stonk' | 'raydium';
+  platform: 'bonk' | 'stonk';
 };
 
 export interface MeteoraDbcLaunchConfig {

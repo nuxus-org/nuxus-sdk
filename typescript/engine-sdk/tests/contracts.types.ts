@@ -50,6 +50,10 @@ export async function publicContracts(
     results[0]?.status === 'rejected' ? results[0].reason.code : undefined;
   void [transfer, created, swapped, stop, rpcError];
 
+  // @ts-expect-error Standalone Raydium is not a launch platform.
+  const retiredPlatform: CreateTokenOptions['platform'] = 'raydium';
+  void retiredPlatform;
+
   http.request({
     // @ts-expect-error Writes require a WebSocket client.
     method: 'solana.broadcastTransaction',

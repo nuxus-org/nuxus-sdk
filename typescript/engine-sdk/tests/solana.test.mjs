@@ -296,7 +296,7 @@ for (const method of ['solana.createToken', 'solana.pump.createToken']) {
   });
 }
 
-for (const platform of ['bonk', 'stonk', 'raydium']) {
+for (const platform of ['bonk', 'stonk']) {
   for (const direct of [false, true]) {
     test(`${platform} standard create uses the ${direct ? 'LaunchLab' : 'generic'} builder without altering metadata or broadcasting`, async (t) => {
       const state = setup(t);

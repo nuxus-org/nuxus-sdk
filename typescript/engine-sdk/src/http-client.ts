@@ -85,7 +85,6 @@ export class EngineHttpClient {
         'solana.meteora.dbc.getConfig',
         'solana.pump.getLaunchOptions',
         'solana.pump.getTokenSettings',
-        'solana.pump.getCharityConfig',
       ].includes(input.method)
     ) {
       throw new EngineError(
