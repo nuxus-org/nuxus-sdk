@@ -8,13 +8,28 @@ import type {
   TransferResult,
   CreateTokenAccountOptions,
   CreateTokenOptions,
+  OtcMeteoraOptions,
+  OtcMeteoraPlan,
+  FloatCreateTokenOptions,
+  FloatCreateTokenResult,
+  FloatLaunchPreview,
+  FloatBuyPreviewOptions,
+  FloatToken,
+  FloatPairs,
+  BagsLaunchOptions,
+  BagsCreateTokenOptions,
+  BagsCreateTokenResult,
   LaunchlabCreateTokenOptions,
+  LaunchlabPairsOptions,
+  LaunchlabPairs,
+  LaunchlabPreviewOptions,
+  LaunchlabPreview,
+  StonkPreviewOptions,
+  StonkLaunchOptions,
   MeteoraDbcLaunchConfig,
   MeteoraDbcCreateOptions,
   PumpCreateTokenOptions,
   PumpLaunchOptions,
-  CreateOffchainTokenOptions,
-  CreateOffchainTokenResult,
   PumpCreateSettings,
   CreateTokenResult,
   CreateTokenAccountResult,
@@ -51,6 +66,58 @@ export interface SolanaApi {
   broadcastTransaction: (
     options: BroadcastTransactionOptions,
   ) => Promise<BroadcastTransactionResult>;
+  otc: {
+    prepareMeteora: (options: OtcMeteoraOptions) => Promise<OtcMeteoraPlan>;
+    submitMeteoraStage: (options: {
+      network?: string;
+      planId: string;
+      stage: number;
+      signature: string;
+    }) => Promise<{ signature: string }>;
+    getStageStatus: (options: {
+      network?: string;
+      signature: string;
+    }) => Promise<{ status: 'pending' | 'confirmed' | 'failed' }>;
+  };
+  float: {
+    getLaunchPairs: (options?: { network?: string }) => Promise<FloatPairs>;
+    getLaunchPreview: (options: {
+      network?: string;
+      symbol: string;
+      quoteMint: string;
+      includeUsd?: boolean;
+      buy?: FloatBuyPreviewOptions;
+    }) => Promise<FloatLaunchPreview>;
+    createToken: (
+      options: FloatCreateTokenOptions,
+    ) => Promise<FloatCreateTokenResult>;
+    getToken: (options: {
+      network?: string;
+      mint: string;
+      checkListing?: boolean;
+    }) => Promise<FloatToken>;
+    swap: (options: PumpSwapOptions & { pool?: string }) => Promise<
+      (RaydiumCpmmSwapBuildResult | RaydiumLaunchlabSwapBuildResult) & {
+        float: { pool: string; venue: 'launchlab' | 'cpmm'; quoteMint: string };
+      }
+    >;
+  };
+  bags: {
+    getLaunchOptions: (options?: {
+      network?: string;
+    }) => Promise<BagsLaunchOptions>;
+    createToken: (
+      options: BagsCreateTokenOptions,
+    ) => Promise<BagsCreateTokenResult>;
+    getStageStatus: (options: {
+      network?: string;
+      signature: string;
+    }) => Promise<{ status: 'pending' | 'confirmed' | 'failed' }>;
+    simulateLaunch: (options: {
+      network?: string;
+      transactions: string[];
+    }) => Promise<SimulateTransactionResult>;
+  };
   jupiter: {
     swap: (options: JupiterSwapOptions) => Promise<JupiterSwapBuildResult>;
   };
@@ -59,11 +126,9 @@ export interface SolanaApi {
       contextSlot: number;
       settings: PumpCreateSettings;
     }>;
-    createOffchainToken: (
-      options: CreateOffchainTokenOptions,
-    ) => Promise<CreateOffchainTokenResult>;
     getLaunchOptions: (options?: {
       network?: string;
+      quoteMint?: string;
     }) => Promise<PumpLaunchOptions>;
     amm: {
       swap: (options: PumpAmmSwapOptions) => Promise<PumpAmmSwapBuildResult>;
@@ -91,6 +156,7 @@ export interface SolanaApi {
     };
     dbc: {
       getConfig: (options: {
+        includeMarketCap?: boolean;
         config: string;
         network?: string;
       }) => Promise<MeteoraDbcLaunchConfig>;
@@ -109,6 +175,15 @@ export interface SolanaApi {
       ) => Promise<RaydiumCpmmSwapBuildResult>;
     };
     launchlab: {
+      getLaunchPairs: (
+        options: LaunchlabPairsOptions,
+      ) => Promise<LaunchlabPairs>;
+      getLaunchPreview: (
+        options: LaunchlabPreviewOptions,
+      ) => Promise<LaunchlabPreview>;
+      getStonkOptions: (
+        options: StonkPreviewOptions,
+      ) => Promise<StonkLaunchOptions>;
       createToken: (
         options: LaunchlabCreateTokenOptions,
       ) => Promise<CreateTokenResult>;
@@ -165,6 +240,63 @@ export function createSolanaApi({
         method: 'solana.broadcastTransaction',
         params: { ...options },
       }),
+    otc: {
+      prepareMeteora: (options) =>
+        requestCreation<OtcMeteoraPlan>('solana.otc.prepareMeteora', options),
+      submitMeteoraStage: (options) =>
+        request({
+          method: 'solana.otc.submitMeteoraStage',
+          params: { ...options },
+        }),
+      getStageStatus: (options) =>
+        request({
+          method: 'solana.otc.getStageStatus',
+          params: { ...options },
+        }),
+    },
+    float: {
+      getLaunchPairs: (options = {}) =>
+        request({
+          method: 'solana.float.getLaunchPairs',
+          params: { ...options },
+        }),
+      getLaunchPreview: (options) =>
+        request({
+          method: 'solana.float.getLaunchPreview',
+          params: { ...options },
+        }),
+      createToken: (options) =>
+        requestCreation<FloatCreateTokenResult>(
+          'solana.float.createToken',
+          options,
+        ),
+      getToken: (options) =>
+        request({ method: 'solana.float.getToken', params: { ...options } }),
+      swap: (options) =>
+        request({ method: 'solana.float.swap', params: { ...options } }),
+    },
+    bags: {
+      getLaunchOptions: (options = {}) =>
+        request({
+          method: 'solana.bags.getLaunchOptions',
+          params: { ...options },
+        }),
+      createToken: (options) =>
+        requestCreation<BagsCreateTokenResult>(
+          'solana.bags.createToken',
+          options,
+        ),
+      getStageStatus: (options) =>
+        request({
+          method: 'solana.bags.getStageStatus',
+          params: { ...options },
+        }),
+      simulateLaunch: (options) =>
+        request({
+          method: 'solana.bags.simulateLaunch',
+          params: { ...options },
+        }),
+    },
     jupiter: {
       swap: (options: JupiterSwapOptions): Promise<JupiterSwapBuildResult> =>
         request({ method: 'solana.jupiter.swap', params: { ...options } }),
@@ -178,15 +310,8 @@ export function createSolanaApi({
           method: 'solana.pump.getTokenSettings',
           params: { ...options },
         }),
-      createOffchainToken: (
-        options: CreateOffchainTokenOptions,
-      ): Promise<CreateOffchainTokenResult> =>
-        requestCreation<CreateOffchainTokenResult>(
-          'solana.pump.createOffchainToken',
-          options,
-        ),
       getLaunchOptions: (
-        options: { network?: string } = {},
+        options: { network?: string; quoteMint?: string } = {},
       ): Promise<PumpLaunchOptions> =>
         request({
           method: 'solana.pump.getLaunchOptions',
@@ -265,6 +390,27 @@ export function createSolanaApi({
           }),
       },
       launchlab: {
+        getLaunchPairs: (
+          options: LaunchlabPairsOptions,
+        ): Promise<LaunchlabPairs> =>
+          request({
+            method: 'solana.raydium.launchlab.getLaunchPairs',
+            params: { ...options },
+          }),
+        getLaunchPreview: (
+          options: LaunchlabPreviewOptions,
+        ): Promise<LaunchlabPreview> =>
+          request({
+            method: 'solana.raydium.launchlab.getLaunchPreview',
+            params: { ...options },
+          }),
+        getStonkOptions: (
+          options: StonkPreviewOptions,
+        ): Promise<StonkLaunchOptions> =>
+          request({
+            method: 'solana.raydium.launchlab.getStonkOptions',
+            params: { ...options },
+          }),
         createToken: (
           options: LaunchlabCreateTokenOptions,
         ): Promise<CreateTokenResult> =>

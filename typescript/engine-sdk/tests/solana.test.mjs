@@ -347,7 +347,20 @@ test('balance query and subscription helpers have moved entirely to data-sdk', (
   ws.close();
 });
 
-test('Pump extension methods preserve configuration and keep offchain registration separate from transaction builds', async (t) => {
+test('Pump quote preview forwards the candidate mint and returns the new curve depth', async (t) => {
+  const state = setup(t);
+  const socket = await connected(state);
+  const options = { network: 'solana:mainnet-beta', quoteMint: 'coin' };
+  const pending = state.client.solana.pump.getLaunchOptions(options);
+  await until(() => socket.sent.length === 1);
+  assert.equal(socket.sent[0].method, 'solana.pump.getLaunchOptions');
+  assert.deepEqual(socket.sent[0].params, options);
+  const resolvedQuote = { mint: options.quoteMint, depth: 2 };
+  socket.reply(socket.sent[0], { resolvedQuote, quotes: [] });
+  assert.deepEqual((await pending).resolvedQuote, resolvedQuote);
+});
+
+test('Pump creation preserves extension settings without broadcasting', async (t) => {
   const state = setup(t);
   const socket = await connected(state);
   const pump = {
@@ -376,31 +389,7 @@ test('Pump extension methods preserve configuration and keep offchain registrati
   assert.deepEqual(request.params.pump, pump);
   socket.reply(request, { mint: 'mint' });
   await pending;
-  const offchain = state.client.solana.pump.createOffchainToken({
-    creator: 'creator',
-    metadata: {
-      name: 'Name',
-      symbol: 'SYM',
-      image: 'https://example.com/image.png',
-    },
-    auth: { timestamp: 123, signature: 'proof' },
-  });
-  await until(() =>
-    socket.sent.some((r) => r.method === 'solana.pump.createOffchainToken'),
-  );
-  const registered = socket.sent.find(
-    (r) => r.method === 'solana.pump.createOffchainToken',
-  );
-  assert.deepEqual(registered.params.auth, {
-    timestamp: 123,
-    signature: 'proof',
-  });
-  socket.reply(registered, {
-    status: 'offchain',
-    mint: 'mint',
-    url: 'https://pump.fun/coin/mint',
-  });
-  assert.equal((await offchain).status, 'offchain');
+  assert.equal('createOffchainToken' in state.client.solana.pump, false);
   assert.equal(
     socket.sent.some((r) => r.method === 'solana.broadcastTransaction'),
     false,
@@ -442,5 +431,193 @@ test('DBC reads the selected config and passes it unchanged through both create 
     assert.deepEqual(request.params, args);
     socket.reply(request, { platform: 'meteora' });
     assert.equal((await pending).platform, 'meteora');
+  }
+});
+
+test('Stonk options, Bonk curves, OTC baskets, hooks and isolated Meteora stage methods preserve launch inputs', async (t) => {
+  const state = setup(t);
+  const socket = await connected(state);
+  const api = state.client.solana;
+  for (const [fn, method, params] of [
+    [
+      api.float.getLaunchPreview,
+      'solana.float.getLaunchPreview',
+      {
+        quoteMint: 'asset',
+        symbol: 'EX',
+        buy: { creator: 'wallet', targetBps: 100 },
+      },
+    ],
+    [
+      api.float.getLaunchPairs,
+      'solana.float.getLaunchPairs',
+      { network: 'solana:mainnet-beta' },
+    ],
+    [
+      api.float.getLaunchPreview,
+      'solana.float.getLaunchPreview',
+      { quoteMint: 'asset', symbol: 'Zoo', includeUsd: true },
+    ],
+    [
+      api.float.createToken,
+      'solana.float.createToken',
+      {
+        quoteMint: 'asset',
+        float: {
+          mode: 'standard',
+          takeover: { previousMint: 'prior', maxLamports: '5000000000' },
+        },
+      },
+    ],
+    [
+      api.createToken,
+      'solana.createToken',
+      { platform: 'float', mintAddress: 'mint', float: { mode: 'standard' } },
+    ],
+    [
+      api.float.getToken,
+      'solana.float.getToken',
+      { mint: 'mint', checkListing: true },
+    ],
+    [
+      api.float.swap,
+      'solana.float.swap',
+      {
+        mint: 'mint',
+        pool: 'selected-pool',
+        side: 'sell',
+        amount: '100',
+        slippageBps: 100,
+      },
+    ],
+    [
+      api.bags.getLaunchOptions,
+      'solana.bags.getLaunchOptions',
+      { network: 'solana:mainnet-beta' },
+    ],
+    [
+      api.meteora.dbc.getConfig,
+      'solana.meteora.dbc.getConfig',
+      { config: 'partner', includeMarketCap: true },
+    ],
+    [
+      api.createToken,
+      'solana.createToken',
+      {
+        platform: 'paid',
+        quoteMint: 'asset',
+        creatorFeeBps: 0,
+        paid: { recipient: 'alice' },
+      },
+    ],
+    [
+      api.createToken,
+      'solana.createToken',
+      {
+        platform: 'otc',
+        quoteMint: 'asset',
+        creatorFeeBps: 42,
+        otc: { rewardIndex: 'top10' },
+      },
+    ],
+    [
+      api.raydium.launchlab.getLaunchPairs,
+      'solana.raydium.launchlab.getLaunchPairs',
+      { platform: 'bonk' },
+    ],
+    [
+      api.raydium.launchlab.getLaunchPreview,
+      'solana.raydium.launchlab.getLaunchPreview',
+      {
+        platform: 'bonk',
+        quoteMint: 'asset',
+        bonk: { mode: 'balanced', supply: '1234567890', raise: '1.23456789' },
+      },
+    ],
+    [
+      api.raydium.launchlab.getLaunchPreview,
+      'solana.raydium.launchlab.getLaunchPreview',
+      { platform: 'stonk', quoteMint: 'custom', stonk: { mode: 'custom' } },
+    ],
+    [
+      api.createToken,
+      'solana.createToken',
+      {
+        platform: 'stonk',
+        quoteMint: 'custom',
+        stonk: { mode: 'custom', raise: '97.000000001' },
+      },
+    ],
+    [
+      api.raydium.launchlab.getStonkOptions,
+      'solana.raydium.launchlab.getStonkOptions',
+      { quoteMint: 'stock', curve: 'thick' },
+    ],
+    [
+      api.raydium.launchlab.createToken,
+      'solana.raydium.launchlab.createToken',
+      {
+        platform: 'stonk',
+        quoteMint: 'stock',
+        stonk: { mode: 'reward', rewardBps: 300, curve: 'thick' },
+      },
+    ],
+    [
+      api.createToken,
+      'solana.createToken',
+      {
+        platform: 'stonk',
+        quoteMint: 'stock',
+        stonk: { mode: 'feeRewards', rewardBps: 30 },
+      },
+    ],
+    [
+      api.createToken,
+      'solana.createToken',
+      {
+        platform: 'bonk',
+        quoteMint: 'usd1',
+        bonk: { mode: 'bonkers', supply: '1000000000', raise: '8024.37' },
+      },
+    ],
+    [
+      api.createToken,
+      'solana.createToken',
+      {
+        platform: 'otc',
+        quoteMint: 'stock',
+        otc: { rewardMint: 'a', rewardSymbol: 'A', rewardBasket: ['a', 'b'] },
+      },
+    ],
+    [
+      api.createToken,
+      'solana.createToken',
+      { platform: 'otc', otc: { hook: 'koth' } },
+    ],
+    [
+      api.createToken,
+      'solana.createToken',
+      { platform: 'otc', otc: { rewardIndex: 'top10' } },
+    ],
+    [
+      api.otc.prepareMeteora,
+      'solana.otc.prepareMeteora',
+      { creator: 'creator', quoteMint: 'stock', mode: 'low' },
+    ],
+    [
+      api.otc.submitMeteoraStage,
+      'solana.otc.submitMeteoraStage',
+      { stage: 1, planId: 'id', signature: 'sig' },
+    ],
+    [api.otc.getStageStatus, 'solana.otc.getStageStatus', { signature: 'sig' }],
+  ]) {
+    const index = socket.sent.length;
+    const pending = fn(params);
+    await until(() => socket.sent.length > index);
+    const call = socket.sent[index];
+    assert.equal(call.method, method);
+    assert.deepEqual(call.params, params);
+    socket.reply(call, {});
+    await pending;
   }
 });

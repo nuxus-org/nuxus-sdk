@@ -269,12 +269,46 @@ plus optional creator buy, accepts inline `metadata: { name, symbol, image, webs
 (`image_url` can replace `image`), or published `metadata: { name, symbol, uri }`,
 and returns unsigned bytes with a detached mint signature. Use
 `client.solana.pump.createToken(options)` without `platform` to call Pump directly.
-Use `platform: 'bonk'` for Bonk Classic or `platform: 'stonk'` for Stonk Standard. Both use SOL-paired LaunchLab creation.
-The mainnet `otc` and `paid` selectors use SOL-paired Pump creation with fixed
-creator-fee recipients. Supply `otc: { rewardMint, rewardSymbol }` for OTC or
+Use `platform: 'bonk'` for Bonk Classic (default), or pass
+`bonk: { mode: 'bonkers', supply: '1000000000', raise: '85' }`. Balanced
+mode is also available. Supply is in whole tokens and the target uses
+decimal quote units. Set `quoteMint` to USD1 or another approved asset.
+Custom pairs require a target.
+
+The WebSocket methods `client.solana.raydium.launchlab.getLaunchPairs({ platform: 'bonk' })`
+and `getLaunchPreview({ platform: 'bonk', quoteMint, bonk })` support discovery
+and supply, raise and market cap estimates. A candidate must pass the selected
+platform's on-chain checks. `needsRaise` indicates a missing target. Market caps
+are in quote units with optional USD estimates. Raw funding amounts are strings.
+
+For StonkFun, omit `stonk` for Standard and omit `quoteMint` for SOL.
+Use `client.solana.raydium.launchlab.getStonkOptions({ quoteMint, curve })`
+over WebSocket for allowed choices and indicative start and graduation caps.
+Pass a choice to `client.solana.createToken({ ...common, platform: 'stonk', quoteMint, stonk: choice })`.
+The engine refreshes pricing when building. Raw quote amounts are strings.
+`reward` and eligible `community` launches use 100 or 300 bps transfer tax.
+`feeRewards` pays 30 or 100 bps from trading fees with zero transfer tax.
+Only Standard and Reward allow the `thick` curve. Non-default launches
+require Nuxus create subtype 6.
+
+For an explicit untaxed manual target, use
+`stonk: { mode: 'custom', raise: '90.000000001' }` with the SOL quote.
+Use `getLaunchPreview({ platform: 'stonk', quoteMint, stonk: { mode: 'custom' } })`
+to check an unlisted mint before entering a target. Supply the target in quote
+units for creation. Custom pricing cannot be combined with rewards or Thick.
+A local import does not register a mint with the provider. Listing and fee
+forwarding are not guaranteed. The plan reports `providerManaged: false`.
+
+Bags.fm is intentionally Meteora-only.
+The mainnet `otc` and `paid` selectors use Pump creation with fixed
+creator-fee recipients. For custom Pump quotes, pass a top-level `creatorFeeBps` (0 for dynamic fees or 1–300 within Pump limits). Paid defaults to 30 bps on custom quotes. OTC accepts optional `quoteMint` and ordered `rewardBasket` mint arrays in the `otc` object alongside the first reward. Provider-dependent extensions are `otc: { hook: "koth" }` on SOL and `otc: { rewardIndex: "top10" }`. Paid also accepts an optional top-level `quoteMint` for USDC and Pump-registered quotes; buy amounts remain denominated in SOL. Supply `otc: { rewardMint, rewardSymbol }` for OTC or
 `paid: { recipient: 'x_handle' }` with inline metadata for UsePaid. OTC clients
 register the resulting mint, metadata URI, reward and creation signature with
-the [OTC registry](https://otcdesks.cash/docs) after execution. UsePaid indexes
+the [OTC registry](https://otcdesks.cash/docs) after execution. Check
+`GET /api/reward-index` before an Index launch for at least two eligible members.
+The SDK builds transactions only. For KOTH and Index, read the listing via
+`GET /api/coins?mint=...` and verify the requested mode and creation transaction.
+Fee assignment is permanent even when an extension is unavailable. UsePaid indexes
 the fee split and the X recipient in the metadata published by the engine.
 
 Inline fields are queued by the engine through its private API connection;
@@ -288,14 +322,30 @@ and wallet/GitHub/X/charity `feeRecipients`; shares total 10,000 basis points.
 with `client.solana.pump.getLaunchOptions({ network })`, copy source settings
 with `getTokenSettings({ network, mint })`. Charity recipients use resolved configuration addresses. Instant migration/bundles are deferred.
 
-`client.solana.pump.createOffchainToken({ network, creator, metadata, auth })`
-registers a standard SOL Pump.fun page without building or broadcasting a
-transaction. `auth` contains a fresh millisecond `timestamp` and the base58
-Ed25519 signature of exactly `Sign in to pump.fun: ${timestamp}`, signed locally
-by `creator`. It returns `{ status: 'offchain', network, mint, metadataUri, url }`.
-Do not pass session cookies or wallet private keys. No automatic write replay
-occurs after timeout/disconnect. Live Pump session access remains unverified
-(HTTP 403 in development); advanced offchain modes are not supported.
+For [Pump coin pairs](https://github.com/pump-fun/pump-public-docs/blob/main/docs/instructions/CREATE_WITH_PUMP_COIN_QUOTE.md),
+preview an existing coin with `client.solana.pump.getLaunchOptions({ network, quoteMint })`.
+The optional `resolvedQuote` contains the mint and the new coin's depth.
+Listed pairs have depth zero. Eligible Pump coins are resolved individually
+and do not appear in the static list. Pass the same mint as `pump.quoteMint`
+on a Pump launch with Mayhem disabled. Creation reads the chain again. An
+initial SOL buy requires a Jupiter route, while amount zero skips the swap.
+
+Pump launches use `client.solana.pump.createToken` or the generic
+`client.solana.createToken` with `platform: 'pump'`. Both prepare an onchain
+transaction for local signing.
+
+### OTC Meteora
+
+Use `client.solana.otc.prepareMeteora({ creator, metadata, mode: 'low', quoteMint, amount: '0' })`
+for a provider-built launch. Check the returned simulation, account identities
+and messages. Sign the decoded messages locally. For each stage in order, call
+`client.solana.otc.submitMeteoraStage({ planId, stage, signature })` with
+the base58 payer signature. Use `client.solana.otc.getStageStatus({ signature })`
+to confirm each prerequisite. Stay on the same connection. A new successful
+preview replaces the old plan and each plan expires after 90 seconds. The
+provider's config and pool messages retain their legacy signatures. A positive
+SOL amount adds a separate v1 swap. Only the final signature belongs in the
+OTC listing. A failure does not roll back preceding stages.
 
 ## Transaction format and swap methods
 
@@ -330,8 +380,75 @@ orders, dynamic fees, fee collection mode and fresh initialized bin arrays.
 fully quote. Sign and broadcast separately using the existing browser flow.
 USDC-paired pools such as FRONTIER are outside this method's current scope.
 
-For a partner's existing SOL-quoted Meteora DBC config, read
-`client.solana.meteora.dbc.getConfig({ config, network })` to preview fees,
+For a partner’s existing Meteora DBC config, read
+`client.solana.meteora.dbc.getConfig({ config, network, includeMarketCap: true })` to preview fees,
 migration and the config hash. Pass `platform: 'meteora'`, the same `config`
-and optional `expectedConfigHash` to `client.solana.createToken`. A positive
-`amount` adds a slippage-protected first buy to the same transaction.
+and optional `expectedConfigHash` to `client.solana.createToken`. The amount is in SOL. Zero creates without a swap. For a positive amount and a non-WSOL quote, the mainnet builder adds a Jupiter swap before the first DBC buy in the same transaction. Format the migration threshold with `quoteDecimals`. With `includeMarketCap`, the preview also returns `marketCap.startQuote` and `graduationQuote` using pre-migration supply. `startUsd` and `graduationUsd` are nullable estimates. The OTC Meteora plan returns the same fields after the Engine checks the signed price multiple.
+
+### Float Standard
+
+Use the WebSocket client. Query `client.solana.float.getLaunchPairs({network})`
+for eligible quotes. This example stops at the unsigned plan.
+
+```ts
+const network = 'solana:mainnet-beta';
+const quoteMint = 'So11111111111111111111111111111111111111112';
+const symbol = 'EXAMPLE';
+const preview = await client.solana.float.getLaunchPreview({
+  network,
+  symbol,
+  quoteMint,
+  includeUsd: true,
+});
+if (preview.ticker.previousMint || preview.ticker.protectedUntil) {
+  throw new Error(
+    'Review ticker availability and price before reusing a symbol.',
+  );
+}
+const plan = await client.solana.float.createToken({
+  network,
+  creator: wallet.address,
+  quoteMint,
+  metadata: { name: 'Example', symbol, uri: metadataUri },
+  amount: '0',
+});
+```
+
+For a read-only first-buy estimate, repeat the preview with
+`buy: { creator: wallet.address, targetBps: 100 }` for 1% on a SOL pair.
+Alternatively pass `buy: { creator: wallet.address, amountLamports: '10000000' }`
+on any supported pair. Supply only one input. The optional `buy.slippageBps`
+defaults to 100. Review `buy.amountLamports`, `buy.expectedBaseUnits`,
+`buy.minimumBaseUnits` and `buy.sharePpm` in the result. Creation takes
+`amount` in SOL. The example above leaves it at zero.
+`ticker.nextFeeLamports` is the next scheduled price when available.
+
+For an explicitly approved reuse pass `float.takeover` with the reviewed
+`previousMint` and `maxLamports` equal to `preview.ticker.feeLamports`.
+A protected ticker or changed price requires a new review. A new ticker
+uses an on-chain maximum of zero. The generic selector is `platform: 'float'`.
+Float Standard caps a first buy at 2% of supply. Custom pairs require Jupiter
+for a positive SOL buy. Supply `mintAddress` for a local mint co-signer or
+omit it to derive a mint with Float. Only Standard launches are supported.
+
+Use `client.solana.float.getToken({network, mint, checkListing: true})` to
+check the chain record and the optional provider listing after confirmation.
+Read `createdAt` in Unix seconds and `progressBps` in basis points.
+`listed` is null for an unavailable check and false for a missing or mismatched
+record. A matching `listing` can include the provider name and symbol.
+`client.solana.float.swap` accepts the usual SOL buy or token sell base units,
+plus an optional `pool` to reject a changed venue. A migrating pool cannot
+trade until CPMM becomes available. Always review and simulate before signing.
+
+### Bags launches
+
+Read `await client.solana.bags.getLaunchOptions({ network: 'solana:mainnet-beta' })` on the WebSocket client. Pick the mint and one of its `modes` from `quoteTokens`. The provider catalog is cached for up to 60 seconds. Only the optional separate quote purchase uses the supplied priority fee.
+
+Use `client.solana.bags.createToken` with `bags.launchProtocol: 'meteora'`,
+a quote-compatible mode ID and `feeClaimers` totaling 10,000 bps. The returned
+`bags.stages` correspond one-to-one with the transactions in wire order.
+Preserve each detached `additionalSignatures` entry when signing locally.
+Simulate the complete plan with `client.solana.bags.simulateLaunch`. When
+submitting, broadcast one transaction at a time and wait for
+`client.solana.bags.getStageStatus` to report `confirmed` before submitting
+the next stage. A `jupiter` prefix denotes a separate SOL-to-quote swap.
