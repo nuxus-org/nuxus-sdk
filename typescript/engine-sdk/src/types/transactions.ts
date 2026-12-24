@@ -27,6 +27,65 @@ export interface TransactionBuildResult {
   transactions: UnsignedTransaction[];
 }
 
+export interface SplitTokenRecipient {
+  /** Recipient wallet address. The engine derives its associated token account. */
+  address: string;
+  /** Positive integer basis points of the same reference amount for every recipient. */
+  shareBps: number;
+}
+
+export interface SplitTokenOptions {
+  network?: string;
+  /** Source ATA owner, signer and rent payer. */
+  address: string;
+  mint: string;
+  /** SPL Token or Token-2022 program address. Omit for mint discovery. */
+  tokenProgram?: string;
+  /** Raw u64 string. Omission or "0" uses the entire source ATA balance at execution. */
+  amount?: string;
+  /** One to nine distinct wallets, at most 10,000 bps in total. */
+  recipients: SplitTokenRecipient[];
+  /** Total priority fee in lamports, default 0. */
+  priorityFeeLamports?: number;
+}
+
+export interface SplitTokenAllocation<T extends string | null> {
+  totalBps: number;
+  /** Gross debit in raw units. Balance-mode amounts are unknown until execution. */
+  distributedAmount: T;
+  /** Remainder of the reference amount, including rounding. */
+  remainingAmount: T;
+  recipients: Array<
+    SplitTokenRecipient & {
+      tokenAccount: string;
+      /** Gross transfer before any Token-2022 fee. */
+      amount: T;
+    }
+  >;
+}
+
+export interface SplitTokenResult extends TransactionBuildResult {
+  mint: string;
+  tokenProgram: string;
+  sourceTokenAccount: string;
+  /** Null when the supplied token program skips mint discovery. */
+  decimals: number | null;
+  split:
+    | ({ mode: 'balance'; amount: '0' } & SplitTokenAllocation<null>)
+    | ({ mode: 'fixed'; amount: string } & SplitTokenAllocation<string>);
+}
+
+export interface GetSignatureStatusOptions {
+  network?: string;
+  signature: string;
+}
+
+/** One history lookup. Pending includes an unseen or only processed signature. */
+export type GetSignatureStatusResult =
+  | { status: 'pending'; slot: number | null; err: null }
+  | { status: 'confirmed'; slot: number; err: null }
+  | { status: 'failed'; slot: number; err: unknown };
+
 export interface CreateTokenAccountOptions {
   network: string;
   payer: string;

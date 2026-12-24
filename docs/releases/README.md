@@ -5,6 +5,7 @@ release notes, installation instructions and compatibility requirements.
 
 | Package             | Release notes                                   | Changelog                                             |
 | ------------------- | ----------------------------------------------- | ----------------------------------------------------- |
+| `@nuxus/engine-sdk` | [0.1.0-alpha.5](./engine-sdk-v0.1.0-alpha.5.md) | [Changelog](../../typescript/engine-sdk/CHANGELOG.md) |
 | `@nuxus/engine-sdk` | [0.1.0-alpha.4](./engine-sdk-v0.1.0-alpha.4.md) | [Changelog](../../typescript/engine-sdk/CHANGELOG.md) |
 | `@nuxus/engine-sdk` | [0.1.0-alpha.3](./engine-sdk-v0.1.0-alpha.3.md) | [Changelog](../../typescript/engine-sdk/CHANGELOG.md) |
 | `@nuxus/data-sdk`   | [0.1.0-alpha.3](./data-sdk-v0.1.0-alpha.3.md)   | [Changelog](../../typescript/data-sdk/CHANGELOG.md)   |

@@ -70,6 +70,8 @@ test('HTTP rejects subscription/write calls before sending', async () => {
     'solana.subscribeTokenBalance',
     'solana.unsubscribeTokenBalance',
     'solana.signatureSubscribe',
+    'solana.getSignatureStatus',
+    'solana.splitToken',
     'solana.signatureUnsubscribe',
     'solana.getTransfer',
     'solana.pump.getSwap',

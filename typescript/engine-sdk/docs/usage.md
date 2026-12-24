@@ -30,7 +30,7 @@ amounts remain raw target-token units. `quote.bridge` identifies the intermediar
 quote mint; returned output/minimum amounts cover the complete route. Protocol-specific
 mint restrictions, available liquidity and transaction limits still apply.
 
-This is a breaking change from server custody. Wallet IDs and old `swapId`/`transferId` execution requests are not accepted. A new build may have a different blockhash or fee recipient: it is not an idempotent retry. Preserve the signed transaction signature before broadcasting. On uncertain delivery, inspect that signature; never automatically build/sign a replacement. `subscribeSignature({ network, signature, onUpdate })` is the single confirmation/recovery API. `unknown` does not mean failed; explicitly subscribe again to retry tracking. The former `getTransfer` / `pump.getSwap` methods and status DTOs are removed.
+This is a breaking change from server custody. Wallet IDs and old `swapId`/`transferId` execution requests are not accepted. A new build may have a different blockhash or fee recipient. Preserve the signed transaction signature before broadcasting. On uncertain delivery, inspect that signature and avoid automatically building or signing a replacement. Use `subscribeSignature({ network, signature, onUpdate })` to track execution. An `unknown` result leaves the outcome unresolved. Subscribe again with the same signature to resume tracking. The former `getTransfer` / `pump.getSwap` methods and status DTOs are removed.
 
 ### Signed Solana transaction broadcast
 
@@ -107,6 +107,61 @@ Default timeout is 15s;
 `requestTimeoutMs` and a custom `fetch` can be supplied. Requests never auto-retry,
 redirects are rejected, and cookies are omitted. The engine does not enable
 cross-origin CORS for this endpoint.
+
+## Token splits
+
+`client.solana.splitToken` builds one unsigned v1 transaction over WebSocket.
+This method requires an engine with Split support. The deployed
+Nuxus program must support opcode 4 with a zero reference amount for balance mode.
+
+```ts
+const plan = await client.solana.splitToken({
+  network: 'solana:mainnet-beta',
+  address: devAddress,
+  mint,
+  tokenProgram, // Optional public program address from the launch configuration.
+  recipients: [
+    { address: walletA, shareBps: 5000 },
+    { address: walletB, shareBps: 3000 },
+  ],
+  priorityFeeLamports: 100_000,
+});
+```
+
+In this example, both percentages use the same balance at the start of Split.
+The source keeps 20% plus any rounding remainder. Omission and `amount: '0'`
+both include prior holdings and tokens credited after preparation. To limit
+the calculation to 1,000,000 raw units, set `amount: '1000000'`. Use canonical
+unsigned decimal strings without leading zeros. Numbers, null, fractions and
+negative amounts are invalid. The signer funds missing recipient token accounts.
+
+The engine derives the canonical source and destination ATAs. For pre-launch
+preparation, pass the mint's SPL Token or Token-2022 program address. Omitting
+`tokenProgram` requires an existing mint and a mint lookup. The result includes
+`sourceTokenAccount`, `mint`, `tokenProgram`, `decimals` (null when the lookup
+is skipped) and `split`. In `split.mode === 'fixed'`, `distributedAmount`,
+`remainingAmount` and each recipient's `amount` are raw unit strings. The
+remainder applies to the specified amount. Token-2022 fees can reduce recipient
+credits. In `'balance'` mode these calculated fields are null.
+
+For a launch, start `client.solana.subscribeSignature` for the locally signed
+buy and broadcast it in parallel. Neither call needs to wait for the other
+to acknowledge. To trigger a split at `processed` commitment, wait for a
+successful `processed` notification matching the buy signature and network.
+This observation can precede finality. A failed or unknown result must not
+trigger a split.
+
+Applications that require confirmation can separately call
+`client.solana.getSignatureStatus({ network: plan.network, signature: buySignature })`.
+This one-time lookup returns `pending` for an unseen or processed-only success,
+`confirmed` for confirmed or finalized success, or `failed` with the chain error.
+The slot is null for an unseen signature.
+
+Keep the network, mint, recipients and source wallet tied to that launch.
+Check the prepared transaction and its expiry before signing. Record its own
+signature before sending. A timeout does not establish failure, so check that
+signature before preparing a replacement. A second balance split would use
+the remaining balance.
 
 ## SOL transfers
 

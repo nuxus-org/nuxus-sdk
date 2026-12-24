@@ -4,8 +4,11 @@ import type {
   CreateTokenResult,
   EngineClient,
   EngineHttpClient,
+  GetSignatureStatusResult,
   PumpSwapBuildResult,
   SignatureNotification,
+  SplitTokenOptions,
+  SplitTokenResult,
   TransferResult,
   Unsubscribe,
 } from '../src/index.js';
@@ -19,6 +22,34 @@ export async function publicContracts(
     destinationAddresses: ['destination'],
     amountLamports: '9007199254740993',
   });
+  const splitRequest: SplitTokenOptions = {
+    address: 'owner',
+    mint: 'mint',
+    recipients: [{ address: 'wallet', shareBps: 8000 }],
+  };
+  const plan: SplitTokenResult = await client.solana.splitToken(splitRequest);
+  if (plan.split.mode === 'fixed') {
+    const gross: string = plan.split.distributedAmount;
+    void gross;
+  } else {
+    const unknownUntilExecution: null = plan.split.remainingAmount;
+    void unknownUntilExecution;
+  }
+  await client.solana.splitToken({
+    ...splitRequest,
+    amount: '9007199254740993',
+    tokenProgram: 'token',
+  });
+  const status: GetSignatureStatusResult =
+    await client.solana.getSignatureStatus({ signature: 'sig' });
+  if (status.status === 'confirmed') {
+    const slot: number = status.slot;
+    void slot;
+  }
+  // @ts-expect-error Token base units use decimal strings.
+  client.solana.splitToken({ ...splitRequest, amount: 0 });
+  // @ts-expect-error Split is independent of launch signatures.
+  client.solana.splitToken({ ...splitRequest, buySignature: 'sig' });
   const created: CreateTokenResult = await client.solana.createToken({
     creator: 'creator',
     platform: 'pump',

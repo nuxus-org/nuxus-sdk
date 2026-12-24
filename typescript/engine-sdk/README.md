@@ -44,6 +44,8 @@ require Turnkey.
 | API                                                                 | Purpose                                         |
 | ------------------------------------------------------------------- | ----------------------------------------------- |
 | `solana.transfer`                                                   | Build SOL transfers using exact lamport strings |
+| [`solana.splitToken`](docs/usage.md#token-splits)                   | Prepare a fixed or balance-based token split    |
+| `solana.getSignatureStatus`                                         | Check for confirmation once over WebSocket      |
 | `solana.associatedTokenAccount.createIdempotent`                    | Build a token account creation                  |
 | `solana.createToken`                                                | Build Pump, Bonk, or Stonk token creation       |
 | `solana.pump`, `solana.jupiter`, `solana.meteora`, `solana.raydium` | Platform-specific builders and reads            |

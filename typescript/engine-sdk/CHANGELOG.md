@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.0-alpha.5
+
+- Add `client.solana.splitToken` for unsigned SPL Token and Token-2022 distributions to one through nine wallets. An omitted `amount` or `"0"` uses the full source ATA balance at execution.
+- Add `client.solana.getSignatureStatus` for a single confirmation check. Existing processed subscriptions and provider stage methods retain their contracts.
+
 ## 0.1.0-alpha.4
 
 ### Release

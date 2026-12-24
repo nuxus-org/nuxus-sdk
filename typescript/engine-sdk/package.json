@@ -1,6 +1,6 @@
 {
   "name": "@nuxus/engine-sdk",
-  "version": "0.1.0-alpha.4",
+  "version": "0.1.0-alpha.5",
   "type": "module",
   "description": "Framework-independent TypeScript clients for the Nuxus HTTP and WebSocket engine",
   "license": "MIT",
@@ -39,8 +39,8 @@
     "check-types": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.test.json",
     "test": "pnpm run build && node --test tests/*.test.mjs",
     "prepack": "pnpm run build",
-    "format": "prettier --write .",
-    "format:check": "prettier --check .",
+    "format": "prettier --write . --ignore-path ../../.prettierignore",
+    "format:check": "prettier --check . --ignore-path ../../.prettierignore",
     "lint": "eslint . --max-warnings=0"
   },
   "devDependencies": {

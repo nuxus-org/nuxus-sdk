@@ -6,6 +6,10 @@ import type {
   Unsubscribe,
   TransferOptions,
   TransferResult,
+  SplitTokenOptions,
+  SplitTokenResult,
+  GetSignatureStatusOptions,
+  GetSignatureStatusResult,
   CreateTokenAccountOptions,
   CreateTokenOptions,
   OtcMeteoraOptions,
@@ -198,6 +202,10 @@ export interface SolanaApi {
     ) => Promise<CreateTokenAccountResult>;
   };
   transfer: (options: TransferOptions) => Promise<TransferResult>;
+  splitToken: (options: SplitTokenOptions) => Promise<SplitTokenResult>;
+  getSignatureStatus: (
+    options: GetSignatureStatusOptions,
+  ) => Promise<GetSignatureStatusResult>;
   subscribeSignature: (
     options: SignatureSubscriptionOptions,
   ) => Promise<Unsubscribe>;
@@ -435,6 +443,10 @@ export function createSolanaApi({
     },
     transfer: (options: TransferOptions): Promise<TransferResult> =>
       request({ method: 'solana.transfer', params: { ...options } }),
+    splitToken: (options) =>
+      request({ method: 'solana.splitToken', params: { ...options } }),
+    getSignatureStatus: (options) =>
+      request({ method: 'solana.getSignatureStatus', params: { ...options } }),
     /** Track processed transaction execution; does not wait for finality. */
     subscribeSignature: (
       options: SignatureSubscriptionOptions,

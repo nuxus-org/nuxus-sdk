@@ -3,6 +3,71 @@ import assert from 'node:assert/strict';
 import { createClient } from '../dist/index.js';
 import { delay, until, setup, connected } from './fixture.mjs';
 
+test('splitToken preserves explicit base units and does not invent an amount for balance mode', async (t) => {
+  const state = setup(t);
+  const socket = await connected(state);
+  const base = {
+    address: 'owner',
+    mint: 'mint',
+    recipients: [{ address: 'recipient', shareBps: 8000 }],
+  };
+  for (const options of [
+    base,
+    { ...base, amount: '0', tokenProgram: 'token-2022' },
+    { ...base, amount: '18446744073709551615', priorityFeeLamports: 100000 },
+  ]) {
+    const index = socket.sent.length;
+    const pending = state.client.solana.splitToken(options);
+    await until(() => socket.sent.length === index + 1);
+    const message = socket.sent[index];
+    assert.equal(message.method, 'solana.splitToken');
+    assert.deepEqual(message.params, options);
+    const balance = !options.amount || options.amount === '0';
+    const result = {
+      status: 'prepared',
+      transactionVersion: 1,
+      split: {
+        mode: balance ? 'balance' : 'fixed',
+        amount: options.amount ?? '0',
+        distributedAmount: balance ? null : '14757395258967641292',
+      },
+      transactions: [{ unsignedTransaction: 'unsigned-v1' }],
+    };
+    socket.reply(message, result);
+    assert.deepEqual(await pending, result);
+  }
+  assert.equal(socket.sent.length, 3);
+});
+
+test('getSignatureStatus is a one-shot request and preserves the confirmation slot and error', async (t) => {
+  const state = setup(t);
+  const socket = await connected(state);
+  const params = {
+    network: 'solana:mainnet-beta',
+    signature: 'launch-signature',
+  };
+  for (const result of [
+    { status: 'pending', slot: null, err: null },
+    { status: 'pending', slot: 98, err: null },
+    { status: 'confirmed', slot: 99, err: null },
+    {
+      status: 'failed',
+      slot: 100,
+      err: { InstructionError: [0, { Custom: 15 }] },
+    },
+  ]) {
+    const index = socket.sent.length;
+    const pending = state.client.solana.getSignatureStatus(params);
+    await until(() => socket.sent.length === index + 1);
+    const message = socket.sent[index];
+    assert.equal(message.method, 'solana.getSignatureStatus');
+    assert.deepEqual(message.params, params);
+    socket.reply(message, result);
+    assert.deepEqual(await pending, result);
+  }
+  assert.equal(socket.sent.length, 4);
+});
+
 test('explicit unsigned simulation returns execution failures and diagnostics without broadcasting', async (t) => {
   const state = setup(t);
   const socket = await connected(state);
